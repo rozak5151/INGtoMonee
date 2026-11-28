@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ING → Monee</title>
+<style>
+:root{--bg:#f6f7f5;--fg:#16201c;--muted:#5d6b64;--card:#fff;--line:#d9dfdb;--accent:#0f6b57;--on:#fff;--neg:#a63d2f;--pos:#0f6b57;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101513;--fg:#e8eeea;--muted:#93a39a;--card:#18201c;--line:#2b3631;--accent:#6fd3b8;--on:#07140f;--neg:#ff9a8a;--pos:#6fd3b8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101513;--fg:#e8eeea;--muted:#93a39a;--card:#18201c;--line:#2b3631;--accent:#6fd3b8;--on:#07140f;--neg:#ff9a8a;--pos:#6fd3b8;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:24px 18px 40px}
+h1{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.01em}
+p.lead{margin:0 0 20px;color:var(--muted)}
+.btn{display:block;width:100%;min-height:48px;padding:12px 16px;border-radius:12px;border:1px solid var(--accent);background:var(--accent);color:var(--on);font:600 1rem inherit;font-family:inherit;text-align:center;cursor:pointer}
+.btn.alt{background:transparent;color:var(--accent);margin-top:10px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+label.btn:focus-within,.btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#out{display:none;margin-top:22px}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.sum small{display:block;color:var(--muted)}
+.sum b{font-size:1.15rem}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+.note{color:var(--muted);font-size:.9rem;margin:0 0 12px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-bottom:14px}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:8px 10px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+td.d{max-width:210px;overflow:hidden;text-overflow:ellipsis}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+.opt{display:flex;align-items:center;gap:10px;margin:0 0 12px;color:var(--muted);font-size:.9rem}
+select{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+#err{display:none;margin-top:16px;padding:12px;border-radius:12px;border:1px solid var(--neg);color:var(--neg)}
+</style>
+</head>
+<body>
+<main>
+<h1>ING → Monee</h1>
+<p class="lead">Wybierz plik CSV z ING. Dostaniesz czysty plik z wydatkami i wpływami, bez przelewów między Twoimi kontami. Dane nie opuszczają telefonu.</p>
+<label class="btn" tabindex="0" id="pick">Wybierz plik z ING<input type="file" id="f" accept=".csv,text/csv,text/plain"></label>
+<div id="err" role="alert"></div>
+<section id="out">
+<div class="sum"><div><small>Wpływy</small><b class="pos" id="sIn"></b></div><div><small>Wydatki</small><b class="neg" id="sOut"></b></div></div>
+<p class="note" id="skip"></p>
+<div class="tw"><table><thead><tr><th>Data</th><th>Kwota</th><th>Opis</th></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="opt"><label for="sep">Separator w pliku</label><select id="sep"><option value=",">przecinek</option><option value=";">średnik</option></select></div>
+<button class="btn" id="share" type="button">Udostępnij do Monee</button>
+<button class="btn alt" id="dl" type="button">Zapisz plik</button>
+</section>
+</main>
+<script>
+function decodeBuf(buf){
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}
+  catch(e){return new TextDecoder('windows-1250').decode(buf)}
+}
+function parseCsv(t){
+  const rows=[];let r=[],f='',q=false;
+  for(let i=0;i<t.length;i++){
+    const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;
+    else if(c===';'){r.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}
+    else f+=c;
+  }
+  if(f!==''||r.length){r.push(f);rows.push(r)}
+  return rows;
+}
+const clean=s=>(s||'').replace(/\s+/g,' ').trim();
+function convert(text){
+  const rows=parseCsv(text);
+  const h=rows.findIndex(r=>clean(r[0])==='Data transakcji');
+  if(h<0)throw new Error('Nie znaleziono tabeli transakcji. To na pewno plik z ING?');
+  const own=new Set();
+  for(const r of rows.slice(0,h))for(const c of r){const d=c.replace(/\D/g,'');if(d.length===26)own.add(d)}
+  const H=rows[h].map(clean),ix=n=>H.indexOf(n);
+  const iD=ix('Data transakcji'),iP=ix('Dane kontrahenta'),iT=ix('Tytuł'),iN=ix('Nr rachunku'),
+        iA=ix('Kwota transakcji (waluta rachunku)'),iB=ix('Kwota blokady/zwolnienie blokady'),iK=ix('Konto');
+  if([iD,iP,iT,iN,iA,iB,iK].some(i=>i<0))throw new Error('Format kolumn ING się zmienił. Brakuje którejś z oczekiwanych kolumn.');
+  const out=[];let skipped=0;
+  for(const r of rows.slice(h+1)){
+    const date=clean(r[iD]);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
+    const title=clean(r[iT]),acc=(r[iN]||'').replace(/\D/g,'');
+    if(/^przelew własny/i.test(title)||(acc.length===26&&own.has(acc))){skipped++;continue}
+    const raw=clean(r[iA])||clean(r[iB]);
+    const g=Math.round(parseFloat(raw.replace(/\s/g,'').replace(',','.'))*100);
+    if(!isFinite(g))continue;
+    const payee=clean(r[iP]);
+    const desc=/^płatność kartą/i.test(title)?payee:(title&&title!==payee?payee+' – '+title:payee);
+    out.push({date,g,acc:clean(r[iK]),desc});
+  }
+  out.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  return{items:out,skipped};
+}
+function toCsv(items,sep){
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const lines=[['Data','Kwota','Konto','Opis'].join(sep)];
+  for(const i of items)lines.push([i.date,(i.g/100).toFixed(2),q(i.acc),q(i.desc)].join(sep));
+  return lines.join('\r\n')+'\r\n';
+}
+/*UI*/
+const $=id=>document.getElementById(id);
+const pl=g=>(g/100).toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2})+' zł';
+let state=null;
+function fileName(){
+  const d=state.items.map(i=>i.date);
+  return 'monee-'+d[0]+(d[0]!==d[d.length-1]?'_'+d[d.length-1]:'')+'.csv';
+}
+function makeFile(){return new File([toCsv(state.items,$('sep').value)],fileName(),{type:'text/csv'})}
+function showErr(m){const e=$('err');e.textContent=m;e.style.display=m?'block':'none'}
+$('f').addEventListener('change',async ev=>{
+  const file=ev.target.files[0];if(!file)return;
+  showErr('');$('out').style.display='none';
+  try{
+    state=convert(decodeBuf(await file.arrayBuffer()));
+    if(!state.items.length)throw new Error('W pliku nie ma transakcji do zaimportowania.');
+    let inn=0,outt=0;
+    for(const i of state.items){if(i.g>0)inn+=i.g;else outt+=i.g}
+    $('sIn').textContent=pl(inn);$('sOut').textContent=pl(outt);
+    $('skip').textContent='Transakcji: '+state.items.length+'. Pominięto przelewów własnych: '+state.skipped+'.';
+    const tb=$('tb');tb.textContent='';
+    for(const i of state.items.slice(0,8)){
+      const tr=document.createElement('tr');
+      [[i.date,''],[pl(i.g),'n '+(i.g>0?'pos':'neg')],[i.desc,'d']].forEach(([v,c])=>{const td=document.createElement('td');td.textContent=v;td.className=c;tr.appendChild(td)});
+      tb.appendChild(tr);
+    }
+    $('out').style.display='block';
+  }catch(e){showErr(e.message)}
+  ev.target.value='';
+});
+function download(){
+  const f=makeFile(),a=document.createElement('a');
+  a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();
+}
+$('dl').addEventListener('click',download);
+$('share').addEventListener('click',async()=>{
+  const f=makeFile();
+  if(navigator.canShare&&navigator.canShare({files:[f]})){
+    try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}
+  }
+  download();
+});
+</script>
+</body>
+</html>
