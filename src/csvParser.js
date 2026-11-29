@@ -1,43 +1,62 @@
+function startQuotedField(character, state, text, index) {
+  if (character !== '"') return false;
+
+  state.inQuotes = true;
+  return true;
+}
+
+function appendQuotedCharacter(character, state, text, index) {
+  if (!state.inQuotes) return false;
+
+  if (character === '"') {
+    if (text[index + 1] === '"') {
+      state.field += '"';
+      return { handled: true, incrementIndex: true };
+    }
+
+    state.inQuotes = false;
+  } else {
+    state.field += character;
+  }
+
+  return { handled: true, incrementIndex: false };
+}
+
+function appendField(state) {
+  state.row.push(state.field);
+  state.field = "";
+}
+
+function appendRow(state) {
+  appendField(state);
+  state.rows.push(state.row);
+  state.row = [];
+}
+
 export function parseCsv(text) {
-  const rows = [];
-  let row = [];
-  let field = "";
-  let inQuotes = false;
+  const state = { rows: [], row: [], field: "", inQuotes: false };
 
   for (let i = 0; i < text.length; i++) {
     const character = text[i];
 
-    if (inQuotes) {
-      if (character === '"') {
-        if (text[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        field += character;
-      }
-    } else if (character === '"') {
-      inQuotes = true;
-    } else if (character === ";") {
-      row.push(field);
-      field = "";
+    const quotedResult = appendQuotedCharacter(character, state, text, i);
+    if (quotedResult.handled) {
+      if (quotedResult.incrementIndex) i++;
+      continue;
+    }
+
+    if (startQuotedField(character, state, text, i)) continue;
+
+    if (character === ";") {
+      appendField(state);
     } else if (character === "\n" || character === "\r") {
       if (character === "\r" && text[i + 1] === "\n") i++;
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = "";
+      appendRow(state);
     } else {
-      field += character;
+      state.field += character;
     }
   }
 
-  if (field !== "" || row.length) {
-    row.push(field);
-    rows.push(row);
-  }
-
-  return rows;
+  if (state.field !== "" || state.row.length) appendRow(state);
+  return state.rows;
 }
