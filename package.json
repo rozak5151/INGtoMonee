@@ -1,0 +1,8 @@
+{
+  "name": "ing-to-monee",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
