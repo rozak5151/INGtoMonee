@@ -9,8 +9,15 @@
 <body>
 <main>
 <h1>ING → Monee</h1>
-<p class="lead">Wybierz plik CSV z ING. Dostaniesz czysty plik z wydatkami i wpływami, bez przelewów między Twoimi kontami. Dane nie opuszczają telefonu.</p>
-<label class="btn" tabindex="0" id="pick">Wybierz plik z ING<input type="file" id="f" accept=".csv,text/csv,text/plain"></label>
+<p class="lead">Wybierz plik CSV z banku. Dostaniesz czysty plik z wydatkami i wpływami, bez przelewów między Twoimi kontami. Dane nie opuszczają telefonu.</p>
+<label class="btn" tabindex="0" id="pick">Wybierz plik CSV<input type="file" id="f" accept=".csv,text/csv,text/plain"></label>
+<div class="bank-select">
+  <label for="bank">Bank</label>
+  <select id="bank" name="bank">
+    <option value="ing">ING</option>
+    <option value="velo">Velo</option>
+  </select>
+</div>
 <div id="err" role="alert"></div>
 <section id="out">
 <div class="sum"><div><small>Wpływy</small><b class="pos" id="sIn"></b></div><div><small>Wydatki</small><b class="neg" id="sOut"></b></div></div>

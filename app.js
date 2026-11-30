@@ -1,5 +1,6 @@
 import { decodeBuffer } from "./src/fileEncoding.js";
 import { convertIngCsv } from "./src/ingConverter.js";
+import { convertVeloCsv } from "./src/veloConverter.js";
 import { formatAmount, summarize } from "./src/formatting.js";
 import { makeFileName, toCsv } from "./src/csvExporter.js";
 
@@ -10,6 +11,11 @@ function showError(message) {
   const errorElement = $("err");
   errorElement.textContent = message;
   errorElement.style.display = message ? "block" : "none";
+}
+
+function convertCsv(bank, text) {
+  if (bank === "velo") return convertVeloCsv(text);
+  return convertIngCsv(text);
 }
 
 function makeFile() {
@@ -51,7 +57,7 @@ $("f").addEventListener("change", async (event) => {
   $("out").style.display = "none";
 
   try {
-    state = convertIngCsv(decodeBuffer(await file.arrayBuffer()));
+    state = convertCsv($("bank").value, decodeBuffer(await file.arrayBuffer()));
 
     if (!state.items.length) {
       throw new Error("W pliku nie ma transakcji do zaimportowania.");
