@@ -5,6 +5,15 @@ import { formatAmount, summarize } from "./src/formatting.js";
 import { makeFileName, toCsv } from "./src/csvExporter.js";
 
 const $ = (id) => document.getElementById(id);
+const BANK_STORAGE_KEY = "ing-to-monee-bank";
+const supportedBanks = new Set(["ing", "velo"]);
+const bankSelect = $("bank");
+const savedBank = localStorage.getItem(BANK_STORAGE_KEY);
+bankSelect.value = supportedBanks.has(savedBank) ? savedBank : "ing";
+bankSelect.addEventListener("change", () => {
+  localStorage.setItem(BANK_STORAGE_KEY, bankSelect.value);
+});
+
 let state = null;
 
 function showError(message) {
@@ -57,7 +66,7 @@ $("f").addEventListener("change", async (event) => {
   $("out").style.display = "none";
 
   try {
-    state = convertCsv($("bank").value, decodeBuffer(await file.arrayBuffer()));
+    state = convertCsv(bankSelect.value, decodeBuffer(await file.arrayBuffer()));
 
     if (!state.items.length) {
       throw new Error("W pliku nie ma transakcji do zaimportowania.");
