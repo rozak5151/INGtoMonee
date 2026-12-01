@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ING → Monee</title>
+<title>ING / Velo → Monee</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <main>
-<h1>ING → Monee</h1>
-<p class="lead">Wybierz plik CSV z banku. Dostaniesz czysty plik z wydatkami i wpływami, bez przelewów między Twoimi kontami. Dane nie opuszczają telefonu.</p>
-<label class="btn" tabindex="0" id="pick">Wybierz plik CSV<input type="file" id="f" accept=".csv,text/csv,text/plain"></label>
+<h1>Bank → Monee</h1>
+<p class="lead">Wybierz wyciąg z banku. Dostaniesz czysty plik z wydatkami i wpływami, bez przelewów między Twoimi kontami. Dane nie opuszczają telefonu. ING obsługuje pliki CSV; obsługa PDF Velo jest przygotowywana.</p>
+<label class="btn" tabindex="0" id="pick"><span id="fileLabel">Wybierz plik CSV</span><input type="file" id="f" accept=".csv,text/csv,text/plain"></label>
 <div class="bank-select">
   <label for="bank">Bank</label>
   <select id="bank" name="bank">

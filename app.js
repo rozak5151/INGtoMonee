@@ -1,6 +1,7 @@
 import { decodeBuffer } from "./src/fileEncoding.js";
 import { convertIngCsv } from "./src/ingConverter.js";
-import { convertVeloCsv } from "./src/veloConverter.js";
+import { convertVeloPdf } from "./src/veloConverter.js";
+import { validateImportFile } from "./src/fileImporter.js";
 import { formatAmount, summarize } from "./src/formatting.js";
 import { makeFileName, toCsv } from "./src/csvExporter.js";
 
@@ -8,11 +9,27 @@ const $ = (id) => document.getElementById(id);
 const BANK_STORAGE_KEY = "ing-to-monee-bank";
 const supportedBanks = new Set(["ing", "velo"]);
 const bankSelect = $("bank");
+const fileInput = $("f");
 const savedBank = localStorage.getItem(BANK_STORAGE_KEY);
 bankSelect.value = supportedBanks.has(savedBank) ? savedBank : "ing";
+
+function updateImportUi() {
+  if (bankSelect.value === "velo") {
+    fileInput.accept = ".pdf,application/pdf";
+    $("fileLabel").textContent = "Wybierz plik PDF";
+  } else {
+    fileInput.accept = ".csv,text/csv,text/plain";
+    $("fileLabel").textContent = "Wybierz plik CSV";
+  }
+}
+
 bankSelect.addEventListener("change", () => {
   localStorage.setItem(BANK_STORAGE_KEY, bankSelect.value);
+  updateImportUi();
+  fileInput.value = "";
+  showError("");
 });
+updateImportUi();
 
 let state = null;
 
@@ -22,9 +39,12 @@ function showError(message) {
   errorElement.style.display = message ? "block" : "none";
 }
 
-function convertCsv(bank, text) {
-  if (bank === "velo") return convertVeloCsv(text);
-  return convertIngCsv(text);
+async function convertFile(bank, file) {
+  validateImportFile(bank, file);
+  const buffer = await file.arrayBuffer();
+
+  if (bank === "velo") return convertVeloPdf(buffer);
+  return convertIngCsv(decodeBuffer(buffer));
 }
 
 function makeFile() {
@@ -58,7 +78,7 @@ function renderTable(items) {
   }
 }
 
-$("f").addEventListener("change", async (event) => {
+fileInput.addEventListener("change", async (event) => {
   const file = event.target.files[0];
   if (!file) return;
 
@@ -66,7 +86,7 @@ $("f").addEventListener("change", async (event) => {
   $("out").style.display = "none";
 
   try {
-    state = convertCsv(bankSelect.value, decodeBuffer(await file.arrayBuffer()));
+    state = await convertFile(bankSelect.value, file);
 
     if (!state.items.length) {
       throw new Error("W pliku nie ma transakcji do zaimportowania.");

@@ -1,3 +1,3 @@
-export function convertVeloCsv(_text) {
-  throw new Error("Obsługa plików Velo nie została jeszcze zaimplementowana.");
+export function convertVeloPdf(_buffer) {
+  throw new Error("Obsługa plików PDF Velo nie została jeszcze zaimplementowana.");
 }
